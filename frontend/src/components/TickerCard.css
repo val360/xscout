@@ -212,7 +212,7 @@
   z-index: 2;
 }
 
-.ticker-node .performance-table :is(th, td):nth-child(2) {
+.node-shell .performance-table :is(th, td):nth-child(2) {
   box-shadow: 8px 0 12px -12px var(--sticky-shadow);
   left: var(--ticker-column-width);
   min-width: var(--price-column-width);
@@ -318,7 +318,7 @@
 }
 .performance-table__add-button svg { height: 15px; width: 15px; }
 .performance-table__add-button:hover:not(:disabled) { background: var(--primary); color: white; }
-.ticker-node td:nth-child(4) span, .card-stack td:nth-child(3) span {
+.node-shell td:nth-child(4) span, .card-stack td:nth-child(3) span {
   background: color-mix(in srgb, currentColor 9%, transparent);
   border-radius: 6px;
   padding: 4px 6px;

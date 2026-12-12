@@ -1,6 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
-  Bolt,
   Cpu,
   Crosshair,
   HeartPulse,
@@ -12,6 +11,7 @@ import {
   Plus,
   Search,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { LIST_DRAG_MIME } from '../canvas/constants';
 import { useLists } from '../lists/ListsContext';
@@ -32,7 +32,7 @@ const starters = [
     Icon: Cpu,
     color: 'blue',
   },
-  { name: 'Energy', tickers: ['XOM', 'CVX', 'COP', 'OXY'], Icon: Bolt, color: 'orange' },
+  { name: 'Energy', tickers: ['XOM', 'CVX', 'COP', 'OXY'], Icon: Zap, color: 'orange' },
   { name: 'Financials', tickers: ['JPM', 'BAC', 'GS', 'MS', 'C'], Icon: Landmark, color: 'green' },
   { name: 'Healthcare', tickers: ['LLY', 'JNJ', 'UNH', 'ABBV'], Icon: HeartPulse, color: 'pink' },
 ];
@@ -85,7 +85,9 @@ function ListsDrawerComponent({
   const matches = ({ name, tickers }: WatchlistDraft) =>
     [name, ...tickers].some((value) => value.toLowerCase().includes(needle));
   const visibleLists = lists.filter(matches);
-  const visibleStarters = starters.filter(matches);
+  const visibleStarters = starters.filter(
+    (starter) => matches(starter) && !lists.some((list) => list.name === starter.name),
+  );
   const ready = status === 'ready';
 
   useEffect(() => {

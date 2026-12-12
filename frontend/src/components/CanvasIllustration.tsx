@@ -19,7 +19,10 @@ export function CanvasIllustration() {
           <feDropShadow dx="0" dy="12" stdDeviation="11" floodColor="#4938bc" floodOpacity=".12" />
           <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#393372" floodOpacity=".08" />
         </filter>
-        <path id="trend" d="M0 50 11 43 19 46 33 29 41 33 52 22 66 34 74 31 82 37 100 14 109 21 125 3" />
+        <path
+          id="trend"
+          d="M0 50 11 43 19 46 33 29 41 33 52 22 66 34 74 31 82 37 100 14 109 21 125 3"
+        />
         <path id="spark" d="M0-10Q1-1 10 0 1 1 0 10-1 1-10 0-1-1 0-10Z" />
       </defs>
       <g stroke="var(--paper-edge)" fill="url(#paper)" filter="url(#lift)">
@@ -45,13 +48,38 @@ export function CanvasIllustration() {
       <g transform="translate(87 35)" filter="url(#lift)">
         <rect width="166" height="128" rx="16" stroke="var(--paper-edge)" fill="url(#paper)" />
         <circle cx="25" cy="24" r="8" fill="url(#ink)" />
-        <path d="M41 20h36m-36 9h22" stroke="var(--paper-line)" strokeWidth="5" strokeLinecap="round" />
+        <path
+          d="M41 20h36m-36 9h22"
+          stroke="var(--paper-line)"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
         <rect x="114" y="15" width="35" height="18" rx="9" fill="#38cf9d" fillOpacity=".18" />
-        <path d="m124 27 5-5 4 3 5-5m-4 0h4v4" stroke="#13ae80" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" />
+        <path
+          d="m124 27 5-5 4 3 5-5m-4 0h4v4"
+          stroke="#13ae80"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="1.6"
+        />
         <g transform="translate(20 48)">
-          <path d="M0 5h126M0 25h126M0 45h126M0 65h126" stroke="var(--paper-edge)" strokeDasharray="3 3" />
-          <use href="#trend" fill="none" stroke="url(#ink)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M0 50 11 43 19 46 33 29 41 33 52 22 66 34 74 31 82 37 100 14 109 21 125 3V68H0Z" fill="url(#wash)" />
+          <path
+            d="M0 5h126M0 25h126M0 45h126M0 65h126"
+            stroke="var(--paper-edge)"
+            strokeDasharray="3 3"
+          />
+          <use
+            href="#trend"
+            fill="none"
+            stroke="url(#ink)"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M0 50 11 43 19 46 33 29 41 33 52 22 66 34 74 31 82 37 100 14 109 21 125 3V68H0Z"
+            fill="url(#wash)"
+          />
           <circle cx="125" cy="3" r="10" fill="#7761ff" opacity=".14" />
           <circle cx="125" cy="3" r="5" fill="#674ffd" stroke="var(--paper-top)" strokeWidth="2" />
         </g>

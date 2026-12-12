@@ -70,7 +70,8 @@ export function CanvasControls({ canFitView }: { canFitView: boolean }) {
       <label className="canvas-controls__scroll">
         <Mouse /> Scroll to {scrollMode} <ChevronDown />
         <select
-          aria-label="Scroll wheel behaviour" value={scrollMode}
+          aria-label="Scroll wheel behaviour"
+          value={scrollMode}
           onChange={(event) => setScrollMode(event.target.value === 'pan' ? 'pan' : 'zoom')}
         >
           <option value="zoom">Scroll to zoom</option>

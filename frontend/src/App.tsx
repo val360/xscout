@@ -216,6 +216,7 @@ function Workspace() {
   } = useReactFlow();
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const flowRef = useRef<HTMLDivElement | null>(null);
   const nodesRef = useRef(nodes);
   const listsApiRef = useRef(listsApi);
   const viewportRef = useRef<Viewport>(initialCanvas.rawViewport ?? DEFAULT_VIEWPORT);
@@ -236,7 +237,9 @@ function Workspace() {
   const saveTimer = useRef<number | null>(null);
 
   const getCanvasSize = useCallback((): CanvasSize | null => {
-    const rect = canvasRef.current?.getBoundingClientRect();
+    // A phone stack has no flow transform. Don't persist its dimensions as
+    // the default 100% canvas viewport or the first card will be clipped.
+    const rect = flowRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) {
       return null;
     }
@@ -313,7 +316,7 @@ function Workspace() {
       const target = nodesRef.current.find((node) => node.id === nodeId);
       const tickers =
         tickersOverride ??
-        (target ? listsApiRef.current.listsById[target.data.listId]?.tickers ?? [] : []);
+        (target ? (listsApiRef.current.listsById[target.data.listId]?.tickers ?? []) : []);
 
       if (tickers.length === 0) {
         patchNodeData(nodeId, {
@@ -401,11 +404,13 @@ function Workspace() {
   // Use a second column only when it fits at the current zoom. Cards created
   // in the phone stack still need real, non-overlapping canvas coordinates.
   const nextFreePosition = useCallback((): XYPosition => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    const origin = stacked ? { x: 44, y: 44 } : screenToFlowPosition({
-      x: (rect?.left ?? 0) + 44,
-      y: (rect?.top ?? 0) + 44,
-    });
+    const rect = flowRef.current?.getBoundingClientRect();
+    const origin = stacked
+      ? { x: 44, y: 44 }
+      : screenToFlowPosition({
+          x: (rect?.left ?? 0) + 44,
+          y: (rect?.top ?? 0) + 44,
+        });
 
     const placed = nodesRef.current.map((node) => {
       const width = Math.max(
@@ -434,7 +439,8 @@ function Workspace() {
       return { x: left, y: bottom };
     });
 
-    const fitsTwo = !stacked && rect && rect.width - 88 >= (2 * DEFAULT_NODE_WIDTH + NODE_GAP) * getZoom();
+    const fitsTwo =
+      !stacked && rect && rect.width - 88 >= (2 * DEFAULT_NODE_WIDTH + NODE_GAP) * getZoom();
     return fitsTwo && columns[1].y < columns[0].y ? columns[1] : columns[0];
   }, [getZoom, screenToFlowPosition, stacked]);
 
@@ -466,18 +472,37 @@ function Workspace() {
         const { x, y, zoom } = getViewport();
         const width = DEFAULT_NODE_WIDTH;
         const height = nodeHeightForTickers(tickers.length);
-        if (room && (
-          (newNode.position.x + width) * zoom + x > room.width ||
-          (newNode.position.y + height) * zoom + y > room.height - 64
-        )) {
+        const bottom = (newNode.position.y + height) * zoom + y;
+        if (
+          room &&
+          ((newNode.position.x + width) * zoom + x > room.width ||
+            height * zoom > room.height - 100)
+        ) {
           setCenter(newNode.position.x + width / 2, newNode.position.y + height / 2, {
-            zoom: Math.min(zoom, (room.width - 36) / width, (room.height - 84) / height),
+            zoom: Math.min(zoom, (room.width - 36) / width, (room.height - 100) / height),
             duration: VIEWPORT_TWEEN_MS,
           });
+        } else if (room && bottom > room.height - 84) {
+          // Reveal just enough of the new card, keeping the column aligned.
+          setViewport(
+            { x, y: y - (bottom - room.height + 84), zoom },
+            { duration: VIEWPORT_TWEEN_MS },
+          );
         }
       }
     },
-    [focusNode, getCanvasSize, getViewport, nextFreePosition, refreshNode, revealCard, setCenter, setNodes, stacked],
+    [
+      focusNode,
+      getCanvasSize,
+      getViewport,
+      nextFreePosition,
+      refreshNode,
+      revealCard,
+      setCenter,
+      setNodes,
+      setViewport,
+      stacked,
+    ],
   );
 
   const refreshAll = useCallback(() => {
@@ -692,6 +717,9 @@ function Workspace() {
   );
 
   const handleFlowInit = useCallback(() => {
+    // Switching from the stack to the overview should show the entire canvas,
+    // including when the saved zoom came from a larger screen.
+    if (mobile) return;
     const canvas = getCanvasSize();
     if (storedViewportRef.current && canvas) {
       const restored = storedViewportToViewport(storedViewportRef.current, canvas);
@@ -700,7 +728,7 @@ function Workspace() {
       return;
     }
     captureViewport(viewportRef.current);
-  }, [captureViewport, getCanvasSize, setViewport]);
+  }, [captureViewport, getCanvasSize, mobile, setViewport]);
 
   const handleDragOver = useCallback((event: React.DragEvent) => {
     if (!event.dataTransfer.types.includes(LIST_DRAG_MIME)) {
@@ -729,20 +757,14 @@ function Workspace() {
   );
 
   const canvasHasContent = nodes.length > 0;
-  const anyLoading = useMemo(
-    () => nodes.some((node) => node.data.status === 'loading'),
-    [nodes],
-  );
+  const anyLoading = useMemo(() => nodes.some((node) => node.data.status === 'loading'), [nodes]);
   // Keyed on the list ids rather than on `nodes` so dragging a card does not
   // hand the drawer a brand new Set on every frame.
   const pinnedKey = nodes
     .map((node) => node.data.listId)
     .sort()
     .join(',');
-  const pinnedListIds = useMemo(
-    () => new Set(pinnedKey ? pinnedKey.split(',') : []),
-    [pinnedKey],
-  );
+  const pinnedListIds = useMemo(() => new Set(pinnedKey ? pinnedKey.split(',') : []), [pinnedKey]);
 
   const focusList = useCallback(
     (listId: string) => {
@@ -764,11 +786,19 @@ function Workspace() {
   // Canvas-wide keyboard shortcuts. Typing in a field never triggers them.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector('dialog[open]')) {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        document.querySelector('dialog[open]')
+      ) {
         return;
       }
       const target = event.target as HTMLElement | null;
-      if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) {
+      if (
+        target &&
+        (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)
+      ) {
         return;
       }
       const tween = { duration: VIEWPORT_TWEEN_MS };
@@ -814,20 +844,30 @@ function Workspace() {
       onCreate={create}
     />
   );
-  const openLibrary = () => mobile ? setLibraryOpen(true) : setDrawerOpen(true);
+  const openLibrary = () => (mobile ? setLibraryOpen(true) : setDrawerOpen(true));
   const offline = listsStatus === 'unavailable' || listsStatus === 'error';
   const browse = lists.length > 0 && (mobile || !drawerOpen);
 
   return (
     <div className="app-shell">
-      <TopBar variant="canvas" nodeCount={nodes.length} busy={anyLoading} onRefreshAll={refreshAll} onOpenLists={openLibrary} />
+      <TopBar
+        variant="canvas"
+        nodeCount={nodes.length}
+        busy={anyLoading}
+        onRefreshAll={refreshAll}
+        onOpenLists={canvasHasContent ? undefined : openLibrary}
+      />
 
       <div className="workspace">
         {!mobile && drawerOpen && library}
         {mobile && libraryOpen && (
-          <Dialog title="Watchlists" onClose={() => setLibraryOpen(false)}>{library}</Dialog>
+          <Dialog title="Watchlists" onClose={() => setLibraryOpen(false)}>
+            {library}
+          </Dialog>
         )}
-        {draft && <WatchlistDialog draft={draft} onClose={() => setDraft(null)} onAdd={addListToCanvas} />}
+        {draft && (
+          <WatchlistDialog draft={draft} onClose={() => setDraft(null)} onAdd={addListToCanvas} />
+        )}
 
         <section
           className={`canvas${dropActive ? ' is-drop-target' : ''}${stacked ? ' is-stacked' : ''}`}
@@ -842,7 +882,11 @@ function Workspace() {
           onDrop={handleDrop}
         >
           {!mobile && !drawerOpen && (
-            <button className="button show-library" aria-label="Show lists panel" onClick={openLibrary}>
+            <button
+              className="button show-library"
+              aria-label="Show lists panel"
+              onClick={openLibrary}
+            >
               <PanelLeftOpen /> Watchlists
             </button>
           )}
@@ -852,75 +896,106 @@ function Workspace() {
                 Watchlists <span className="chip">{nodes.length}</span> <ChevronDown />
               </button>
               <div className="segmented">
-                <button aria-label="Stack cards" aria-pressed={stacked} onClick={() => setFreeform(false)}><List /></button>
-                <button aria-label="Freeform canvas" aria-pressed={!stacked} onClick={() => setFreeform(true)}><LayoutDashboard /></button>
+                <button
+                  aria-label="Stack cards"
+                  aria-pressed={stacked}
+                  onClick={() => setFreeform(false)}
+                >
+                  <List />
+                </button>
+                <button
+                  aria-label="Freeform canvas"
+                  aria-pressed={!stacked}
+                  onClick={() => setFreeform(true)}
+                >
+                  <LayoutDashboard />
+                </button>
               </div>
               <button
-                className="button button--primary" onClick={() => create({ name: '', tickers: [] })}
-                aria-label="New watchlist" disabled={listsStatus !== 'ready'}
-              ><Plus /></button>
+                className="button button--primary"
+                onClick={() => create({ name: '', tickers: [] })}
+                aria-label="New watchlist"
+                disabled={listsStatus !== 'ready'}
+              >
+                <Plus />
+              </button>
             </div>
           )}
           <NodeActionsProvider actions={nodeActions}>
             {stacked ? (
               <div className="card-stack">
-                {renderedNodes.map((node) => <TickerCard key={node.id} id={node.id} data={node.data} compact />)}
+                {renderedNodes.map((node) => (
+                  <TickerCard key={node.id} id={node.id} data={node.data} compact />
+                ))}
               </div>
-            ) : <ReactFlow
-              nodes={renderedNodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              onNodesChange={onNodesChange}
-              onEdgesChange={onEdgesChange}
-              onConnect={onConnect}
-              onInit={handleFlowInit}
-              onMoveStart={handleMoveStart}
-              onMoveEnd={handleMoveEnd}
-              onNodeDragStart={handleNodeDragStart}
-              onNodeDragStop={handleNodeDragStop}
-              defaultViewport={initialCanvas.rawViewport ?? DEFAULT_VIEWPORT}
-              fitView={
-                storedViewportRef.current === undefined &&
-                initialCanvas.rawViewport === undefined &&
-                canvasHasContent
-              }
-              fitViewOptions={{ padding: 0.15 }}
-              colorMode={resolvedTheme}
-              minZoom={MIN_ZOOM}
-              maxZoom={MAX_ZOOM}
-              snapToGrid
-              snapGrid={CANVAS_SNAP_GRID}
-              zoomOnScroll={scrollMode === 'zoom'}
-              panOnScroll={scrollMode === 'pan'}
-              panOnScrollSpeed={0.75}
-              zoomOnPinch
-              zoomOnDoubleClick={false}
-              panOnDrag={[0, 1]}
-              selectNodesOnDrag={false}
-              nodeDragThreshold={2}
-              elevateNodesOnSelect
-              deleteKeyCode={['Delete']}
-              proOptions={{ hideAttribution: false }}
-              attributionPosition="bottom-right"
-            >
-              <Background gap={CANVAS_GRID_SIZE} size={1.05} variant={BackgroundVariant.Dots} />
-              <CanvasControls canFitView={canvasHasContent} />
-              <OffscreenNotice />
-              {showMinimap && canvasHasContent ? (
-                <MiniMap pannable zoomable nodeBorderRadius={4} ariaLabel="Canvas minimap" />
-              ) : null}
-            </ReactFlow>}
+            ) : (
+              <ReactFlow
+                ref={flowRef}
+                nodes={renderedNodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
+                onInit={handleFlowInit}
+                onMoveStart={handleMoveStart}
+                onMoveEnd={handleMoveEnd}
+                onNodeDragStart={handleNodeDragStart}
+                onNodeDragStop={handleNodeDragStop}
+                defaultViewport={initialCanvas.rawViewport ?? DEFAULT_VIEWPORT}
+                fitView={
+                  canvasHasContent &&
+                  (mobile ||
+                    (storedViewportRef.current === undefined &&
+                      initialCanvas.rawViewport === undefined))
+                }
+                fitViewOptions={{ padding: 0.15 }}
+                colorMode={resolvedTheme}
+                minZoom={MIN_ZOOM}
+                maxZoom={MAX_ZOOM}
+                snapToGrid
+                snapGrid={CANVAS_SNAP_GRID}
+                zoomOnScroll={scrollMode === 'zoom'}
+                panOnScroll={scrollMode === 'pan'}
+                panOnScrollSpeed={0.75}
+                zoomOnPinch
+                zoomOnDoubleClick={false}
+                panOnDrag={[0, 1]}
+                selectNodesOnDrag={false}
+                nodeDragThreshold={2}
+                elevateNodesOnSelect
+                deleteKeyCode={['Delete']}
+                proOptions={{ hideAttribution: false }}
+                attributionPosition="bottom-right"
+              >
+                <Background gap={CANVAS_GRID_SIZE} size={1.05} variant={BackgroundVariant.Dots} />
+                <CanvasControls canFitView={canvasHasContent} />
+                <OffscreenNotice />
+                {showMinimap && canvasHasContent ? (
+                  <MiniMap pannable zoomable nodeBorderRadius={4} ariaLabel="Canvas minimap" />
+                ) : null}
+              </ReactFlow>
+            )}
           </NodeActionsProvider>
 
           {!canvasHasContent && listsStatus !== 'loading' ? (
             <div className="canvas__placeholder">
               <CanvasIllustration />
-              <h2>{offline ? 'Watchlists unavailable' : lists.length ? 'Your canvas is empty' : 'Build your first watchlist'}</h2>
+              <h2>
+                {offline
+                  ? 'Watchlists unavailable'
+                  : lists.length
+                    ? 'Your canvas is empty'
+                    : 'Build your first watchlist'}
+              </h2>
               <p>
-                {offline ? 'We couldn’t connect to your watchlist library.'
-                  : !lists.length ? 'Track your favorite stocks and compare performance side by side.'
-                  : mobile ? 'Choose a watchlist to see its latest performance.'
-                  : 'Add a watchlist from your library or drag one onto the canvas.'}
+                {offline
+                  ? 'We couldn’t connect to your watchlist library.'
+                  : !lists.length
+                    ? 'Track your favorite stocks and compare performance side by side.'
+                    : mobile
+                      ? 'Choose a watchlist to see its latest performance.'
+                      : 'Add a watchlist from your library or drag one onto the canvas.'}
               </p>
               <button
                 className="button button--primary"
@@ -934,7 +1009,9 @@ function Workspace() {
                 {offline ? 'Try again' : browse ? 'Choose watchlist' : 'Create watchlist'}
               </button>
               {mobile && !lists.length && !offline && (
-                <button className="button button--ghost" onClick={openLibrary}>Browse starter lists</button>
+                <button className="button button--ghost" onClick={openLibrary}>
+                  Browse starter lists
+                </button>
               )}
             </div>
           ) : null}

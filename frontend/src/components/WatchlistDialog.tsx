@@ -7,10 +7,12 @@ export function Dialog({
   title,
   onClose,
   children,
+  busy = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -24,15 +26,24 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (!busy && event.target === event.currentTarget) onClose();
       }}
     >
       <div className="sheet">
         <header>
           <h2>{title}</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label="Close"
+            disabled={busy}
+          >
             <X />
           </button>
         </header>
@@ -77,7 +88,7 @@ export function WatchlistDialog({
   }
 
   return (
-    <Dialog title="New watchlist" onClose={onClose}>
+    <Dialog title="New watchlist" onClose={onClose} busy={busy}>
       <form className="create-list" onSubmit={submit}>
         <label className="field">
           <span>Name</span>
@@ -86,6 +97,7 @@ export function WatchlistDialog({
             aria-label="New list name"
             placeholder="e.g. Growth stocks"
             value={name}
+            disabled={busy}
             onChange={(event) => setName(event.target.value)}
             maxLength={120}
             required
@@ -96,6 +108,7 @@ export function WatchlistDialog({
           <textarea
             aria-label="New list tickers"
             value={tickers}
+            disabled={busy}
             placeholder="AAPL, MSFT, NVDA"
             onChange={(event) => setTickers(event.target.value)}
             rows={3}
@@ -111,7 +124,7 @@ export function WatchlistDialog({
           </div>
         )}
         <footer>
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button" onClick={onClose} disabled={busy}>
             Cancel
           </button>
           <button className="button button--primary" disabled={busy || !name.trim()}>

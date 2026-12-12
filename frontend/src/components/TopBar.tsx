@@ -34,7 +34,10 @@ function ThemePicker() {
           aria-pressed={theme === value}
           aria-label={label}
           title={label}
-          onClick={() => setTheme(value)}
+          onClick={(event) => {
+            setTheme(value);
+            event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover();
+          }}
         >
           <Icon />
         </button>

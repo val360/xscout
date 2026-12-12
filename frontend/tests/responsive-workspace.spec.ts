@@ -75,15 +75,37 @@ test.describe('touch workspace', () => {
     await expect(page.getByText('NVDA')).toBeVisible();
     await page.getByRole('button', { name: 'Remove NVDA' }).tap();
     await expect(page.getByText('NVDA')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('MSFT')).toBeVisible();
     await page.getByLabel('Freeform canvas').tap();
-    await expect(page.locator('.react-flow__node')).toBeVisible();
+    await expect(page.locator('.react-flow__node')).toBeInViewport({ ratio: 0.98 });
     await page.getByLabel('Stack cards').tap();
     await expect(page.locator('.card-stack .ticker-node')).toHaveCount(1);
     await page.getByLabel('Choose theme').tap();
-    await page.getByLabel('Dark theme').tap();
+    await page.getByRole('button', { name: 'Dark theme' }).tap();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('group', { name: 'Colour theme' })).toBeHidden();
     await page.reload();
     await expect(page.getByText('MSFT')).toBeVisible();
+    await checkWidth(page);
+  });
+
+  test('jump between stacked cards and unpin without deleting the saved list', async ({ page }) => {
+    await library(page);
+    await page.getByRole('button', { name: 'Lists', exact: true }).tap();
+    await createStarter(page);
+    await page.getByLabel('New watchlist').tap();
+    await page.getByLabel('New list name').fill('Second list');
+    await page.getByLabel('New list tickers').fill('AMD, TSM, NVDA, INTC, AVGO');
+    await page.getByRole('button', { name: 'Create watchlist' }).tap();
+    await expect(page.getByText('AVGO')).toBeInViewport();
+    await page.getByRole('button', { name: 'Watchlists 2' }).tap();
+    await page.getByRole('button', { name: 'Show Big Tech on the canvas' }).tap();
+    await expect(page.getByText('AAPL')).toBeInViewport();
+    await page.getByRole('button', { name: 'Remove Big Tech from the canvas' }).tap();
+    await page.getByRole('button', { name: 'Watchlists 1' }).tap();
+    await page.getByRole('button', { name: 'Add Big Tech to canvas' }).tap();
+    await expect(page.getByText('MSFT')).toBeInViewport();
     await checkWidth(page);
   });
 
