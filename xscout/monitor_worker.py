@@ -24,11 +24,11 @@ WORKER_LOCK = 5_472_983_120_557_312
 SIGNALS = {
     "Watchlist": r"\b(?:watch\s*list|tickers? to watch|watching\s+\$|on my radar)",
     "Deadline": r"\b(?:deadline|last chance|expires? (?:at|on|today|tomorrow)|ends? (?:at|today|tonight))\b",
-    "Alert": r"\b(?:trade alert|price alert|alert[:!]|breaking[:!])",
-    "Drop": r"\b(?:new drop|just dropped|drop(?:s|ping)? (?:at|today|tomorrow)|drop[:!])",
+    "Alert": r"\b(?:trade alert|price alert|alert(?:[:!]|\s+\$)|breaking[:!])",
+    "Drop": r"\b(?:new drop|just dropped|drop(?:s|ping)? (?:at|today|tomorrow|in \d)|drop[:!])",
     "Trade call": (
         r"\b(?:buy|buying|bought|sell|selling|sold|short|shorting|shorted|long|adding|added|"
-        r"trimming|trimmed|exiting|exited|entering|entered|opening|closing|calls?|puts?)\b"
+        r"trimming|trimmed|exiting|exited|entering|entered|opening|closing|calls|puts)\b"
     ),
 }
 
@@ -36,6 +36,7 @@ SIGNALS = {
 def classify(text):
     """Conservative rules: trade verbs need a market context; a ticker alone is quiet."""
     text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"\b(?:short (?:interest|term|squeeze)|long term|earnings calls?)\b", "", text, flags=re.I)
     for reason, pattern in SIGNALS.items():
         match = re.search(pattern, text, re.I)
         if not match:
@@ -50,7 +51,7 @@ def classify(text):
             ):
                 continue
         return reason
-    if len(set(re.findall(r"\$[A-Za-z]{1,6}\b", text.upper()))) >= 3:
+    if len(set(re.findall(r"\$[A-Z]{1,6}\b", text.upper()))) >= 3:
         return "Watchlist"
     return None
 
@@ -168,7 +169,9 @@ def tick(now):
             """UPDATE monitor_state SET heartbeat = %s, sources = %s, email_enabled = %s
                RETURNING last_slot""", (now, list(sources), email),
         ).fetchone()
-        if not sources or not 8 <= now.hour <= 22 or state["last_slot"] == slot:
+        if not sources or not 8 <= now.hour <= 22:
+            return
+        if state["last_slot"] and state["last_slot"] >= slot:
             return
         accounts = conn.execute("SELECT * FROM monitor_accounts ORDER BY id").fetchall()
         results = collect(accounts, sources, now)
@@ -180,7 +183,7 @@ def tick(now):
                     messages.append(summary)
             conn.execute("DELETE FROM monitor_posts WHERE posted_at < %s", (now - timedelta(days=7),))
             conn.execute("DELETE FROM monitor_recaps WHERE day <= %s", (now.date() - timedelta(days=7),))
-            conn.execute("UPDATE monitor_state SET last_slot = %s", (slot,))
+            conn.execute("UPDATE monitor_state SET last_slot = %s", (now,))
         if messages and email:
             try:
                 send_email(messages)

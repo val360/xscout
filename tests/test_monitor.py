@@ -22,6 +22,7 @@ class MonitorTests(unittest.TestCase):
         for post in (
             "Hello!", "$ABC earnings", "Long weekend", "not buying $AMD",
             "Taking a short break", "https://example.com/alert:post",
+            "$XYZ earnings call tomorrow", "Short interest in $ABC",
         ):
             self.assertIsNone(worker.classify(post))
 
@@ -56,7 +57,7 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(list(sources.public_posts("alice", now, now))[0].text, "full")
         self.assertEqual(get.call_args.kwargs["params"]["pagination_token"], "abc")
         self.assertIn("Subscriber-only", list(sources.subscriber_posts("alice", now, now))[0].text)
-        self.assertNotIn("test", get.call_args.kwargs["headers"].values())
+        self.assertNotIn("Bearer test", get.call_args.kwargs["headers"].values())
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
     @patch("xscout.monitor_worker.psycopg.connect")
@@ -151,3 +152,27 @@ class MonitorIntegrationTests(unittest.TestCase):
         self.assertEqual(recovered.call_args.args[1].hour, 0)
         self.assertEqual(monitor.dashboard()["accounts"][0]["errors"], [])
         self.assertIn("No posts today", email.call_args.args[0][0])
+
+    @patch("xscout.monitor_worker.send_email", side_effect=OSError)
+    @patch("xscout.monitor_sources.configured_sources")
+    def test_overnight_catchup_and_mail_failure(self, configured, email):
+        close = self.now.replace(hour=22, minute=2)
+        morning = close.replace(hour=8) + timedelta(days=1)
+        public = Mock(return_value=[])
+        configured.return_value = {"public": public}
+        worker.tick(close)
+        worker.tick(close + timedelta(hours=1))
+        self.assertEqual(public.call_count, 3)
+        public.side_effect = lambda handle, *_: (
+            [sources.Post("91", close + timedelta(hours=1), "Alert: $XYZ")]
+            if handle == "pennycheck" else []
+        )
+        worker.tick(morning)
+        worker.tick(morning + timedelta(minutes=2))
+        self.assertEqual(public.call_count, 6)
+        self.assertEqual(public.call_args.args[1], close - timedelta(minutes=2))
+        self.assertEqual(email.call_count, 2)
+        data = monitor.dashboard()
+        self.assertTrue(data["emailFailed"])
+        self.assertEqual(data["alerts"][0]["id"], "91")
+        self.assertEqual(len(data["recaps"]), 1)
