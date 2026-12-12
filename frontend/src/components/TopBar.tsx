@@ -11,6 +11,7 @@ import {
   ScrollPanIcon,
   ScrollZoomIcon,
   SunIcon,
+  TargetIcon,
 } from './icons';
 
 type TopBarProps = {
@@ -36,9 +37,10 @@ function TopBarComponent({ variant, nodeCount = 0, busy, onRefreshAll }: TopBarP
     usePreferences();
 
   const canvas = variant === 'canvas';
+  const monitor = variant === 'monitor';
 
   function navigateTo(next: AppView) {
-    window.location.hash = next === 'watts' ? 'watts' : '';
+    window.location.hash = next === 'canvas' ? '' : next;
   }
 
   return (
@@ -59,7 +61,7 @@ function TopBarComponent({ variant, nodeCount = 0, busy, onRefreshAll }: TopBarP
       <div className="topbar__brand">
         <span className="topbar__mark" aria-hidden="true" />
         <h1>xscout</h1>
-        <p>{canvas ? 'Ticker lists on an infinite canvas' : 'Electrons into thought'}</p>
+        <p>{canvas ? 'Ticker lists on an infinite canvas' : monitor ? 'Account activity' : 'Electrons into thought'}</p>
       </div>
 
       <div className="topbar__actions">
@@ -86,6 +88,16 @@ function TopBarComponent({ variant, nodeCount = 0, busy, onRefreshAll }: TopBarP
             <BoltIcon />
             Watts
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'monitor'}
+            aria-pressed={view === 'monitor'}
+            onClick={() => navigateTo('monitor')}
+          >
+            <TargetIcon />
+            X Monitor
+          </button>
         </div>
 
         <button
@@ -94,11 +106,11 @@ function TopBarComponent({ variant, nodeCount = 0, busy, onRefreshAll }: TopBarP
           onClick={onRefreshAll}
           disabled={canvas ? nodeCount === 0 || busy : busy}
           title={
-            canvas ? 'Refresh every list on the canvas  ( R )' : 'Refresh Watts dashboard quotes'
+            canvas ? 'Refresh every list on the canvas  ( R )' : monitor ? 'Reload saved alerts and recaps' : 'Refresh Watts dashboard quotes'
           }
         >
           <RefreshIcon className={busy ? 'is-spinning' : undefined} />
-          {busy ? 'Refreshing…' : canvas ? 'Refresh all' : 'Refresh quotes'}
+          {busy ? 'Refreshing…' : canvas ? 'Refresh all' : monitor ? 'Refresh feed' : 'Refresh quotes'}
         </button>
 
         {canvas ? (
