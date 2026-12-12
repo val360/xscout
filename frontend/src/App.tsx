@@ -34,6 +34,8 @@ import { ListsDrawer } from './components/ListsDrawer';
 import { OffscreenNotice } from './components/OffscreenNotice';
 import { TickerListNode, type TickerListNodeData } from './components/TickerListNode';
 import { TopBar } from './components/TopBar';
+import { XMonitor } from './components/XMonitor';
+import { useMonitor } from './api/monitor';
 import { WattsDashboard } from './components/WattsDashboard';
 import { ListsProvider, useLists } from './lists/ListsContext';
 import { PreferencesProvider, usePreferences } from './prefs/PreferencesContext';
@@ -852,14 +854,15 @@ export default function App() {
 
 function AppViews() {
   const { view, setView } = usePreferences();
+  const monitor = useMonitor(view === 'monitor');
 
   useEffect(() => {
     let syncedInitialHash = false;
 
     const applyHash = () => {
       const hash = window.location.hash.replace(/^#/, '');
-      if (hash === 'watts') {
-        setView('watts');
+      if (hash === 'watts' || hash === 'monitor') {
+        setView(hash);
       } else if (hash === 'canvas') {
         setView('canvas');
       } else if (syncedInitialHash) {
@@ -874,6 +877,9 @@ function AppViews() {
     return () => window.removeEventListener('hashchange', applyHash);
   }, [setView]);
 
+  if (view === 'monitor') {
+    return <XMonitor monitor={monitor} />;
+  }
   if (view === 'watts') {
     return <WattsView />;
   }

@@ -3,7 +3,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 /** Whether a bare wheel gesture zooms the canvas or pans it (Figma-style). */
 export type ScrollMode = 'zoom' | 'pan';
 
-export type AppView = 'canvas' | 'watts';
+export type AppView = 'canvas' | 'watts' | 'monitor';
 
 export type Preferences = {
   theme: ThemeMode;
@@ -53,7 +53,7 @@ export function loadPreferences(): Preferences {
       drawerOpen: typeof parsed.drawerOpen === 'boolean' ? parsed.drawerOpen : true,
       drawerWidth: clampDrawerWidth(parsed.drawerWidth),
       showMinimap: typeof parsed.showMinimap === 'boolean' ? parsed.showMinimap : true,
-      view: parsed.view === 'watts' ? 'watts' : 'canvas',
+      view: parsed.view === 'watts' || parsed.view === 'monitor' ? parsed.view : 'canvas',
     };
   } catch {
     return DEFAULT_PREFERENCES;

@@ -7,7 +7,7 @@ from typing import Any
 
 import flask
 
-from . import db, ticker_lists, watts
+from . import db, monitor, ticker_lists, watts
 from .formatting import (
     format_currency,
     format_market_cap,
@@ -78,6 +78,31 @@ def watts_dashboard() -> flask.Response:
         LOGGER.exception("Failed to build Watts dashboard")
         return flask.jsonify({"error": "Failed to load the Watts dashboard."}), 500
     return flask.jsonify(payload)
+
+
+@app.get("/api/monitor")
+def monitor_dashboard():
+    if not db.is_configured():
+        return _database_unavailable_response()
+    response = flask.jsonify(monitor.dashboard())
+    response.cache_control.no_store = True
+    return response
+
+
+@app.post("/api/monitor/accounts")
+@app.delete("/api/monitor/accounts/<handle>")
+def monitor_accounts(handle=None):
+    if not db.is_configured():
+        return _database_unavailable_response()
+    try:
+        if handle is None:
+            payload = flask.request.get_json(silent=True)
+            monitor.add_handle(payload.get("handle") if isinstance(payload, dict) else None)
+        else:
+            monitor.remove_handle(handle)
+    except ValueError as exc:
+        return flask.jsonify({"error": str(exc)}), 400
+    return flask.Response(status=204)
 
 
 @app.get("/api/ticker-lists")
