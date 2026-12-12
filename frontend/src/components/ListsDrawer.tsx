@@ -1,303 +1,307 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import {
+  Cpu,
+  Crosshair,
+  HeartPulse,
+  Keyboard,
+  Landmark,
+  Layers,
+  Monitor,
+  PanelLeftClose,
+  Plus,
+  Search,
+  Trash2,
+  Zap,
+} from 'lucide-react';
 import { LIST_DRAG_MIME } from '../canvas/constants';
 import { useLists } from '../lists/ListsContext';
 import { usePreferences } from '../prefs/PreferencesContext';
 import { DEFAULT_PREFERENCES, DRAWER_MAX_WIDTH, DRAWER_MIN_WIDTH } from '../storage/preferences';
-import { parseTickers } from '../storage/savedLists';
-import { PlusIcon, SearchIcon, TargetIcon, TrashIcon } from './icons';
+import { Dialog, type WatchlistDraft } from './WatchlistDialog';
+
+const starters = [
+  {
+    name: 'Big Tech',
+    tickers: ['AAPL', 'MSFT', 'GOOGL', 'META', 'AMZN'],
+    Icon: Monitor,
+    color: 'purple',
+  },
+  {
+    name: 'Semiconductors',
+    tickers: ['NVDA', 'AMD', 'TSM', 'AVGO', 'INTC'],
+    Icon: Cpu,
+    color: 'blue',
+  },
+  { name: 'Energy', tickers: ['XOM', 'CVX', 'COP', 'OXY'], Icon: Zap, color: 'orange' },
+  { name: 'Financials', tickers: ['JPM', 'BAC', 'GS', 'MS', 'C'], Icon: Landmark, color: 'green' },
+  { name: 'Healthcare', tickers: ['LLY', 'JNJ', 'UNH', 'ABBV'], Icon: HeartPulse, color: 'pink' },
+];
+
+const shortcuts = [
+  ['Search watchlists', '/'],
+  ['Toggle watchlists', '\\'],
+  ['Refresh all', 'R'],
+  ['Fit all cards', 'F'],
+  ['Zoom in', '+'],
+  ['Zoom out', '−'],
+  ['Reset zoom', '0'],
+];
 
 type ListsDrawerProps = {
   pinnedListIds: Set<string>;
   onAddToCanvas: (listId: string, tickers: string[]) => void;
   onFocusList: (listId: string) => void;
+  onCreate: (draft: WatchlistDraft) => void;
+  mobile?: boolean;
 };
 
-const DEFAULT_NEW_TICKERS = 'AAPL, MSFT, NVDA';
+function ListLabel({ name, tickers }: WatchlistDraft) {
+  return (
+    <span className="drawer__item-text">
+      <strong>{name}</strong>
+      <span>
+        {tickers.slice(0, 3).join(', ') || 'No tickers'}
+        {tickers.length > 3 && ` +${tickers.length - 3}`}
+      </span>
+    </span>
+  );
+}
 
-function ListsDrawerComponent({ pinnedListIds, onAddToCanvas, onFocusList }: ListsDrawerProps) {
-  const { status, error, lists, createList, removeList, refresh } = useLists();
-  const { drawerWidth, setDrawerWidth } = usePreferences();
+function ListsDrawerComponent({
+  pinnedListIds,
+  onAddToCanvas,
+  onFocusList,
+  onCreate,
+  mobile,
+}: ListsDrawerProps) {
+  const { status, lists, removeList, refresh } = useLists();
+  const { drawerWidth, setDrawerWidth, setDrawerOpen } = usePreferences();
   const [query, setQuery] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newTickers, setNewTickers] = useState(DEFAULT_NEW_TICKERS);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const searchRef = useRef<HTMLInputElement | null>(null);
+  const [error, setError] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const needle = query.trim().toLowerCase();
+  const matches = ({ name, tickers }: WatchlistDraft) =>
+    [name, ...tickers].some((value) => value.toLowerCase().includes(needle));
+  const visibleLists = lists.filter(matches);
+  const visibleStarters = starters.filter(
+    (starter) => matches(starter) && !lists.some((list) => list.name === starter.name),
+  );
+  const ready = status === 'ready';
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) {
+      if (event.metaKey || event.ctrlKey || event.altKey || document.querySelector('dialog[open]'))
         return;
-      }
-      const target = event.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+      if ((event.target as HTMLElement)?.matches('input, textarea, select, [contenteditable]'))
         return;
+      if (event.key === '/') {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
       }
-      event.preventDefault();
-      searchRef.current?.focus();
-      searchRef.current?.select();
+      if (event.key === '?') setShowKeys(true);
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const visibleLists = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return lists;
-    }
-    return lists.filter(
-      (list) =>
-        list.name.toLowerCase().includes(needle) ||
-        list.tickers.some((ticker) => ticker.toLowerCase().includes(needle)),
-    );
-  }, [lists, query]);
-
-  async function submitNewList(event: React.FormEvent) {
-    event.preventDefault();
-    setCreateError(null);
-    const trimmed = newName.trim();
-    if (!trimmed) {
-      setCreateError('Give the list a name.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const created = await createList({ name: trimmed, tickers: parseTickers(newTickers) });
-      onAddToCanvas(created.id, created.tickers);
-      setNewName('');
-      setNewTickers(DEFAULT_NEW_TICKERS);
-      setCreating(false);
-    } catch (caught) {
-      setCreateError(caught instanceof Error ? caught.message : 'Could not create list.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
   function startResize(event: React.PointerEvent<HTMLDivElement>) {
     event.preventDefault();
     const handle = event.currentTarget;
     const startX = event.clientX;
-    const startWidth = drawerWidth;
     handle.setPointerCapture(event.pointerId);
-
     function onMove(moveEvent: PointerEvent) {
-      const next = Math.min(
-        DRAWER_MAX_WIDTH,
-        Math.max(DRAWER_MIN_WIDTH, startWidth + (moveEvent.clientX - startX)),
-      );
-      setDrawerWidth(next);
-    }
-    function onUp() {
-      handle.releasePointerCapture(event.pointerId);
-      handle.removeEventListener('pointermove', onMove);
-      handle.removeEventListener('pointerup', onUp);
+      const width = drawerWidth + moveEvent.clientX - startX;
+      setDrawerWidth(Math.min(DRAWER_MAX_WIDTH, Math.max(DRAWER_MIN_WIDTH, width)));
     }
     handle.addEventListener('pointermove', onMove);
-    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener(
+      'lostpointercapture',
+      () => handle.removeEventListener('pointermove', onMove),
+      { once: true },
+    );
   }
 
   return (
-    <aside className="drawer" style={{ width: drawerWidth }} aria-label="Ticker lists library">
-      <div className="drawer__inner">
+    <aside
+      className="drawer"
+      style={{ width: mobile ? undefined : drawerWidth }}
+      aria-label="Ticker lists library"
+    >
+      {!mobile && (
         <header className="drawer__header">
-          <h2>
-            Lists <span className="chip">{lists.length}</span>
-          </h2>
+          <h2>Watchlists {lists.length > 0 && <span className="chip">{lists.length}</span>}</h2>
           <button
-            type="button"
-            className="button button--primary button--sm"
-            onClick={() => setCreating((current) => !current)}
-            disabled={status === 'unavailable'}
+            className="icon-button"
+            aria-label="Hide lists panel"
+            title="Hide lists panel (\)"
+            onClick={() => setDrawerOpen(false)}
           >
-            <PlusIcon />
-            New
+            <PanelLeftClose />
           </button>
         </header>
-
-        <div className="drawer__search">
-          <SearchIcon />
-          <input
-            ref={searchRef}
-            type="search"
-            value={query}
-            placeholder="Search lists or tickers"
-            aria-label="Search lists"
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setQuery('');
-                event.currentTarget.blur();
-              }
-            }}
-          />
-          <kbd>/</kbd>
-        </div>
-
-        {creating ? (
-          <form className="drawer__create" onSubmit={submitNewList}>
-            <label className="field">
-              <span>Name</span>
-              <input
-                value={newName}
-                onChange={(event) => setNewName(event.target.value)}
-                placeholder="e.g. Megacaps"
-                aria-label="New list name"
-                autoFocus
-              />
-            </label>
-            <label className="field">
-              <span>Tickers</span>
-              <textarea
-                value={newTickers}
-                onChange={(event) => setNewTickers(event.target.value)}
-                rows={2}
-                aria-label="New list tickers"
-              />
-            </label>
-            {createError ? <div className="banner banner--error">{createError}</div> : null}
-            <div className="drawer__create-actions">
-              <button type="submit" className="button button--primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Create + add'}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={() => {
-                  setCreating(false);
-                  setCreateError(null);
-                }}
-                disabled={busy}
-              >
-                Cancel
-              </button>
-            </div>
-          </form>
-        ) : null}
-
-        {status === 'unavailable' ? (
-          <p className="banner banner--warning">
-            Server storage is offline. Set <code>DATABASE_URL</code> on the server to enable lists.
-          </p>
-        ) : null}
-        {status === 'error' && error ? (
-          <div className="banner banner--error">
-            <div>{error}</div>
-            <button type="button" className="button button--ghost button--sm" onClick={() => void refresh()}>
+      )}
+      <div className="drawer__search">
+        <Search />
+        <input
+          ref={searchRef}
+          type="search"
+          value={query}
+          placeholder="Search lists or tickers"
+          aria-label="Search lists"
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && query) {
+              event.preventDefault();
+              setQuery('');
+            }
+          }}
+        />
+        {!mobile && !query && <kbd>/</kbd>}
+      </div>
+      <button
+        type="button"
+        className="button drawer__new"
+        disabled={!ready}
+        onClick={() => onCreate({ name: '', tickers: [] })}
+      >
+        <Plus /> New watchlist
+      </button>
+      <div className="drawer__content">
+        {status === 'loading' && <p role="status">Loading watchlists…</p>}
+        {(status === 'unavailable' || status === 'error') && (
+          <div className="banner banner--warning">
+            {status === 'unavailable'
+              ? 'Connect a database with DATABASE_URL to save watchlists.'
+              : 'Can’t load watchlists.'}
+            <button className="button button--sm" onClick={() => void refresh()}>
               Retry
             </button>
           </div>
-        ) : null}
-
-        <ul className="drawer__items">
-          {status === 'loading' && lists.length === 0 ? (
-            <li className="drawer__empty">Loading…</li>
-          ) : null}
-          {status === 'ready' && lists.length === 0 ? (
-            <li className="drawer__empty">No lists yet. Create your first one above.</li>
-          ) : null}
-          {lists.length > 0 && visibleLists.length === 0 ? (
-            <li className="drawer__empty">No list matches “{query.trim()}”.</li>
-          ) : null}
-          {visibleLists.map((list) => {
-            const pinned = pinnedListIds.has(list.id);
-            const confirming = pendingDelete === list.id;
-            return (
-              <li
-                key={list.id}
-                className={`drawer__item${pinned ? ' is-pinned' : ''}`}
-                draggable={!confirming}
-                onDragStart={(event) => {
-                  event.dataTransfer.setData(LIST_DRAG_MIME, list.id);
-                  event.dataTransfer.effectAllowed = 'copy';
-                }}
-                title={list.tickers.join(', ') || 'No tickers yet'}
+        )}
+        {error && (
+          <div className="banner banner--error" role="alert">
+            {error}
+          </div>
+        )}
+        {ready && !visibleLists.length && !visibleStarters.length && (
+          <p>No matches for “{query.trim()}”.</p>
+        )}
+        {visibleLists.map((list) => {
+          const pinned = pinnedListIds.has(list.id);
+          const confirming = pendingDelete === list.id;
+          return (
+            <div
+              key={list.id}
+              className={`drawer__item${pinned ? ' is-pinned' : ''}`}
+              draggable={!mobile && !confirming}
+              onDragStart={(event) => {
+                event.dataTransfer.setData(LIST_DRAG_MIME, list.id);
+                event.dataTransfer.effectAllowed = 'copy';
+              }}
+              title={list.tickers.join(', ')}
+            >
+              {confirming ? (
+                <>
+                  <strong>Delete {list.name}?</strong>
+                  <button
+                    className="button button--danger button--sm"
+                    onClick={() => {
+                      setPendingDelete(null);
+                      setError('');
+                      void removeList(list.id).catch(() => setError('Could not delete watchlist.'));
+                    }}
+                  >
+                    Delete
+                  </button>
+                  <button className="button button--sm" onClick={() => setPendingDelete(null)}>
+                    Keep
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    aria-label={
+                      pinned ? `Show ${list.name} on the canvas` : `Add ${list.name} to canvas`
+                    }
+                    className="drawer__open"
+                    onClick={() =>
+                      pinned ? onFocusList(list.id) : onAddToCanvas(list.id, list.tickers)
+                    }
+                  >
+                    <Layers />
+                    <ListLabel {...list} />
+                    {pinned ? <Crosshair /> : <Plus />}
+                  </button>
+                  <button
+                    className="icon-button icon-button--danger"
+                    onClick={() => setPendingDelete(list.id)}
+                    aria-label={`Delete ${list.name}`}
+                    title="Delete watchlist"
+                  >
+                    <Trash2 />
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        })}
+        {visibleStarters.length > 0 && (
+          <section className="starters">
+            <h3>Starter lists</h3>
+            {visibleStarters.map(({ name, tickers, Icon, color }) => (
+              <button
+                key={name}
+                aria-label={`Start with ${name}`}
+                className="drawer__open"
+                title={tickers.join(', ')}
+                disabled={!ready}
+                onClick={() => onCreate({ name, tickers })}
               >
-                <div className="drawer__item-text">
-                  <strong>{list.name}</strong>
-                  <span>
-                    {list.tickers.length} ticker{list.tickers.length === 1 ? '' : 's'}
-                    {list.tickers.length > 0 ? ` · ${list.tickers.slice(0, 3).join(' ')}` : ''}
-                    {list.tickers.length > 3 ? ' …' : ''}
-                  </span>
-                </div>
-
-                {confirming ? (
-                  <div className="drawer__item-actions">
-                    <button
-                      type="button"
-                      className="button button--danger button--sm"
-                      onClick={() => {
-                        setPendingDelete(null);
-                        void removeList(list.id);
-                      }}
-                    >
-                      Delete
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--ghost button--sm"
-                      onClick={() => setPendingDelete(null)}
-                    >
-                      Keep
-                    </button>
-                  </div>
-                ) : (
-                  <div className="drawer__item-actions">
-                    {pinned ? (
-                      <button
-                        type="button"
-                        className="icon-button"
-                        title="Centre the canvas on this list"
-                        aria-label={`Show ${list.name} on the canvas`}
-                        onClick={() => onFocusList(list.id)}
-                      >
-                        <TargetIcon />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button button--sm"
-                        title="Add to canvas (or drag onto it)"
-                        onClick={() => onAddToCanvas(list.id, list.tickers)}
-                      >
-                        Add
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="icon-button icon-button--danger"
-                      onClick={() => setPendingDelete(list.id)}
-                      aria-label={`Delete ${list.name}`}
-                      title="Delete list"
-                    >
-                      <TrashIcon />
-                    </button>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-
-        <p className="drawer__hint">Drag a list onto the canvas to place it exactly where you want.</p>
+                <span className={`starter-icon starter-icon--${color}`}>
+                  <Icon />
+                </span>
+                <ListLabel name={name} tickers={tickers} />
+                <Plus />
+              </button>
+            ))}
+          </section>
+        )}
       </div>
-
-      <div
-        className="drawer__resizer"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize lists panel"
-        onPointerDown={startResize}
-        onDoubleClick={() => setDrawerWidth(DEFAULT_PREFERENCES.drawerWidth)}
-      />
+      {!mobile && (
+        <>
+          <button className="drawer__keys" onClick={() => setShowKeys(true)}>
+            <Keyboard /> Keyboard shortcuts <kbd>?</kbd>
+          </button>
+          {showKeys && (
+            <Dialog title="Keyboard shortcuts" onClose={() => setShowKeys(false)}>
+              <dl className="shortcuts">
+                {shortcuts.map(([task, key]) => (
+                  <div key={key}>
+                    <dt>{task}</dt>
+                    <dd>
+                      <kbd>{key}</kbd>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Dialog>
+          )}
+          <div
+            className="drawer__resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize lists panel"
+            onPointerDown={startResize}
+            onDoubleClick={() => setDrawerWidth(DEFAULT_PREFERENCES.drawerWidth)}
+          />
+        </>
+      )}
     </aside>
   );
 }
 
-// Memoised so a canvas drag, which re-renders the workspace on every frame,
-// does not repaint the whole library.
+// Panning the canvas shouldn't repaint the entire library.
 export const ListsDrawer = memo(ListsDrawerComponent);

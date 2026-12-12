@@ -1,5 +1,5 @@
 import { Panel, useReactFlow, useStore } from '@xyflow/react';
-import { FitViewIcon } from './icons';
+import { Scan } from 'lucide-react';
 
 /**
  * An infinite canvas makes it easy to pan or zoom until every card is somewhere
@@ -45,7 +45,7 @@ export function OffscreenNotice() {
         {hidden === 1 ? 'Your list is' : `All ${hidden} lists are`} outside the view
       </span>
       <button type="button" className="button" onClick={() => fitView({ padding: 0.15, duration: 320 })}>
-        <FitViewIcon />
+        <Scan />
         Bring them back
       </button>
     </Panel>

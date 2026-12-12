@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { changeAccount, type Feed, type Post, type useMonitor } from '../api/monitor';
-import { CloseIcon, PlusIcon, TargetIcon } from './icons';
+import { Bell, Plus, Radio, X } from 'lucide-react';
 import { TopBar } from './TopBar';
 import './XMonitor.css';
 
@@ -42,7 +42,7 @@ function Inbox({ feed, active }: { feed: Feed; active: boolean }) {
       </div>
       {empty ? (
         <div className="xm-empty">
-          <TargetIcon />
+          <Bell />
           <h3>{recaps ? 'No recaps yet' : 'No alerts yet'}</h3>
           <p>{recaps
             ? 'At 9 PM ET, get a short summary and links to every post collected that day.'
@@ -92,7 +92,7 @@ function Watchlist({ accounts, refresh }: { accounts: Feed['accounts']; refresh:
           value={handle} onChange={(event) => setHandle(event.target.value)} disabled={pending}
         />
         <button className="button button--primary" disabled={pending || !handle.trim()}>
-          <PlusIcon /> Add
+          <Plus /> Add
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
@@ -108,7 +108,7 @@ function Watchlist({ accounts, refresh }: { accounts: Feed['accounts']; refresh:
             aria-label={`Remove @${account.handle}`} title="Remove from watchlist"
             onClick={() => void change(account.handle, true)}
           >
-            <CloseIcon />
+            <X />
           </button>
         </div>
       ))}
@@ -153,6 +153,7 @@ export function XMonitor({ monitor }: { monitor: Monitor }) {
         <div className="xm-layout">
           <header className="xm-header">
             <div>
+              <p className="section-label"><Radio /> Account activity</p>
               <h2>X Monitor</h2>
               <p>Actionable posts and daily recaps from your watchlist.</p>
             </div>

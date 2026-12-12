@@ -1,0 +1,461 @@
+.ticker-node {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  contain: layout style;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ticker-node[data-selected='true'] {
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg), 0 0 0 3px var(--accent-soft);
+}
+
+/* Flatten shadows while the viewport moves: re-rasterising large blurs on
+   every zoom frame is what makes a busy canvas feel sticky. */
+.canvas.is-moving .ticker-node {
+  box-shadow: none;
+  transition: none;
+}
+
+/* Nothing but the dragged card is interactive mid-drag, and taking the others
+   out of hit-testing stops the pointer sweeping across them from re-evaluating
+   every `:hover` rule on the way past. Measured with scripts/perfcheck.mjs:
+   ~30ms of style recalc per drag without this, ~23ms with it. */
+.canvas.is-dragging .react-flow__node:not(.dragging) {
+  pointer-events: none;
+}
+
+.canvas.is-dragging .ticker-node {
+  transition: none;
+}
+
+.ticker-node__progress {
+  display: none;
+}
+
+.ticker-node.is-loading .ticker-node__progress {
+  background: var(--accent-soft);
+  display: block;
+  height: 2px;
+  left: 0;
+  overflow: hidden;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.ticker-node.is-loading .ticker-node__progress::after {
+  animation: node-progress 1.1s linear infinite;
+  background: var(--accent);
+  bottom: 0;
+  content: '';
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 35%;
+}
+
+@keyframes node-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+
+.ticker-node__header {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 11px 12px 0;
+}
+
+.ticker-node__grip {
+  color: var(--text-subtle);
+  cursor: grab;
+}
+
+.ticker-node > .banner {
+  margin: 0 10px 6px;
+  max-height: 25%;
+  overflow: auto;
+  flex: none;
+}
+
+.ticker-node__title {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  flex: 1 1 auto;
+  font-size: 1rem;
+  font-weight: 660;
+  letter-spacing: -.025em;
+  height: 32px;
+  min-width: 0;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+}
+
+.ticker-node__title:hover {
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.ticker-node__title:focus {
+  background: var(--surface);
+}
+
+.ticker-node__actions {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.ticker-node__meta {
+  color: var(--text-subtle);
+  font-size: 0.71rem;
+  line-height: 16px;
+  margin: 0;
+  padding: 1px 0 12px 41px;
+}
+
+/* ------------------------------------------------------------------- table */
+
+.table-wrap {
+  border-top: 1px solid var(--border);
+  contain: content;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overscroll-behavior-y: auto;
+}
+
+.empty {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  padding: 14px;
+}
+
+.performance-table {
+  --ticker-column-width: 6.3rem;
+  --price-column-width: 4.5rem;
+
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 100%;
+  width: max-content;
+}
+
+.performance-table th,
+.performance-table td {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 7px;
+  height: 38px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.performance-table th:first-child,
+.performance-table td:first-child {
+  padding-left: 16px;
+  text-align: left;
+}
+
+.node-shell .performance-table tr > :last-child { padding-right: 16px; }
+.performance-table thead th {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: .68rem;
+  height: 32px;
+  font-weight: 630;
+  letter-spacing: .035em;
+  position: sticky;
+  text-transform: uppercase;
+  top: 0;
+  z-index: 3;
+}
+
+.performance-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.performance-table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+.pending-quote td:not(:first-child)::before {
+  content: '';
+  display: block;
+  height: 10px;
+  width: 75%;
+  margin-left: auto;
+  background: var(--border);
+  border-radius: 5px;
+}
+.card-stack .pending-quote td:last-child::before { display: none; }
+
+/* Ticker and price stay pinned while the change columns scroll. */
+.performance-table th:nth-child(1),
+.performance-table td:nth-child(1) {
+  left: 0;
+  min-width: var(--ticker-column-width);
+  position: sticky;
+  width: var(--ticker-column-width);
+  z-index: 2;
+}
+
+.node-shell .performance-table :is(th, td):nth-child(2) {
+  box-shadow: 8px 0 12px -12px var(--sticky-shadow);
+  left: var(--ticker-column-width);
+  min-width: var(--price-column-width);
+  position: sticky;
+  width: var(--price-column-width);
+  z-index: 2;
+}
+
+.performance-table thead th:nth-child(1),
+.performance-table thead th:nth-child(2) {
+  z-index: 4;
+}
+
+.performance-table th:nth-child(3),
+.performance-table td:nth-child(3) {
+  min-width: 4.5rem;
+}
+
+.performance-table th:nth-child(n + 4),
+.performance-table td:nth-child(n + 4) {
+  min-width: 3.25rem;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.performance-table__ticker {
+  align-items: center;
+  display: flex;
+  gap: 2px;
+  justify-content: space-between;
+}
+
+.performance-table__ticker strong {
+  font-weight: 660;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.node-shell .performance-table__ticker {
+  width: calc(var(--ticker-column-width) - 23px);
+}
+
+.performance-table__remove {
+  align-items: center;
+  border-radius: 4px;
+  color: var(--text-subtle);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 22px;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+  width: 22px;
+}
+
+.performance-table__remove svg {
+  height: 13px;
+  width: 13px;
+}
+
+.performance-table tbody tr:hover .performance-table__remove,
+.performance-table__remove:focus-visible {
+  opacity: 1;
+}
+
+.performance-table__remove:hover {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+
+.performance-table__empty-hint {
+  position: sticky;
+  left: 0;
+  color: var(--text-subtle);
+  font-size: 0.82rem;
+  padding: 14px 10px;
+  text-align: left;
+  white-space: normal;
+}
+
+.performance-table__add-wrap {
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.performance-table__add-input {
+  border-radius: var(--radius-sm);
+  height: 32px;
+  max-width: 160px;
+  font-size: .8rem;
+}
+.performance-table__add-button {
+  height: 32px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: none;
+  gap: 4px;
+}
+.performance-table__add-button svg { height: 15px; width: 15px; }
+.performance-table__add-button:hover:not(:disabled) { background: var(--primary); color: white; }
+.node-shell td:nth-child(4) span, .card-stack td:nth-child(3) span {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.positive {
+  color: var(--positive);
+  font-weight: 650;
+}
+
+.negative {
+  color: var(--negative);
+  font-weight: 650;
+}
+
+/* The stack scrolls as a page; it doesn't nest a vertical scroller in each list. */
+.card-stack .ticker-node {
+  height: auto;
+  max-width: 660px;
+  margin: 0 auto 16px;
+}
+.card-stack .ticker-node > .banner { max-height: 10rem; }
+.card-stack .ticker-node__header { padding: 7px 6px 0 10px; }
+.card-stack .ticker-node__title { font-size: 1.04rem; height: 44px; }
+.card-stack .ticker-node__meta { margin-top: -6px; padding-left: 16px; }
+.card-stack .icon-button, .card-stack .performance-table__remove {
+  width: 44px;
+  height: 44px;
+  opacity: 1;
+}
+.card-stack .table-wrap { overflow: visible; }
+.card-stack .performance-table {
+  width: 100%;
+  font-size: .86rem;
+  table-layout: fixed;
+}
+.card-stack .performance-table tr > :is(th, td) {
+  min-width: 0;
+  width: auto;
+  position: static;
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 0 4px;
+}
+.card-stack .performance-table tr > :first-child { padding-left: 16px; }
+.card-stack .performance-table tr > :last-child { width: 44px; padding: 0; }
+.card-stack .performance-table td { height: 57px; }
+.card-stack .performance-table th { height: 40px; }
+.card-stack td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-subtle);
+  font-size: .68rem;
+}
+.period-picker {
+  font-size: .78rem;
+  position: relative;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 80%;
+  height: 42px;
+}
+.period-picker svg, .card-stack .performance-table__remove svg { width: 16px; height: 16px; }
+.card-stack .performance-table__add-wrap { padding: 12px; }
+.card-stack .performance-table__add-input {
+  height: 44px;
+  max-width: none;
+  font-size: 16px;
+}
+.card-stack .performance-table__add-button {
+  height: 44px;
+  padding-inline: 16px;
+  font-size: .875rem;
+}
+@media (hover: none) {
+  .performance-table__remove { opacity: 1; }
+}
+
+.card-overview {
+  container-type: size;
+  display: flex;
+  height: 100%;
+  border-radius: 36px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+.overview-grip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 13%;
+  color: var(--text-subtle);
+  cursor: grab;
+  background: var(--surface-muted);
+  touch-action: none;
+}
+.card-overview button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4cqh 1cqw;
+  align-content: center;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: min(3.9cqw, 13cqh);
+  color: var(--text-muted);
+  padding-inline: 4cqw;
+}
+.card-overview button > :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-overview strong { font-size: 1.32em; color: var(--text); letter-spacing: -.03em; }
+.card-overview svg { width: 6cqw; height: 6cqw; }
+.card-overview button > svg { grid-area: 1 / 2 / 4; align-self: center; }
+.overview-moves, .overview-moves span { display: flex; align-items: center; gap: 3cqw; }
+.overview-moves span {
+  gap: 1cqw;
+  padding: .2em .5em;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: .5em;
+}
+.overview-moves svg { width: 1em; height: 1em; }

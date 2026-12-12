@@ -8,7 +8,7 @@ import {
   type WattsSpread,
 } from '../api/watts';
 import { useLists } from '../lists/ListsContext';
-import { PlusIcon, RefreshIcon } from './icons';
+import { Plus, RefreshCw, Zap } from 'lucide-react';
 
 const TABLE_WINDOWS = ['1D', '1M', '3M', '1Y'] as const;
 
@@ -69,7 +69,7 @@ export function WattsDashboard({ refreshToken, onBusyChange }: WattsDashboardPro
     <main className="watts" aria-label="Watts Into Thoughts dashboard">
       <div className="watts__inner">
         <header className="watts__hero">
-          <p className="watts__kicker">What to watch</p>
+          <p className="section-label"><Zap /> What to watch</p>
           <h2>Electrons into thought</h2>
           <p className="watts__lede">
             {data?.northStar.lede ??
@@ -127,7 +127,7 @@ export function WattsDashboard({ refreshToken, onBusyChange }: WattsDashboardPro
                       onClick={() => void addPanelAsList(panel)}
                       title="Save these tickers as a canvas list"
                     >
-                      <PlusIcon />
+                      <Plus />
                       Save as list
                     </button>
                   ) : null}
@@ -224,7 +224,7 @@ function ProxyTable({ rows }: { rows: WattsInstrumentRow[] }) {
               {TABLE_WINDOWS.map((label) => {
                 const cell = row.windows[label];
                 return (
-                  <td key={label} className={cell?.className ?? ''}>
+                  <td key={label} data-period={label} className={cell?.className ?? ''}>
                     {cell?.display ?? 'N/A'}
                   </td>
                 );
@@ -278,7 +278,7 @@ function WattsSkeleton() {
         <div className="watts-spread" />
       </div>
       <p className="watts__meta">
-        <RefreshIcon className="is-spinning" /> Loading electricity, grid, credit, and compute proxies…
+        <RefreshCw className="is-spinning" /> Loading electricity, grid, credit, and compute proxies…
       </p>
     </div>
   );
