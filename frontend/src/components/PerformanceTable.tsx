@@ -7,7 +7,7 @@ import { ChevronDown, Plus, X } from 'lucide-react';
 type PerformanceTableProps = {
   rows: PerformanceRow[];
   compact: boolean;
-  loading: boolean;
+  pendingTickers?: string[];
   onAddTicker?: (raw: string) => void;
   onRemoveTicker?: (ticker: string) => void;
 };
@@ -28,7 +28,7 @@ export function PerformanceTable({
   onAddTicker,
   onRemoveTicker,
   compact,
-  loading,
+  pendingTickers,
 }: PerformanceTableProps) {
   const [draft, setDraft] = useState('');
   const [period, setPeriod] = useState(0);
@@ -105,6 +105,21 @@ export function PerformanceTable({
             </tr>
           </thead>
           <tbody>
+            {/* Reserve the final row heights before scrolling a new phone card into view. */}
+            {!rows.length &&
+              pendingTickers?.map((ticker, index) => (
+                <tr className="pending-quote" key={`${ticker}-${index}`}>
+                  <td>
+                    <strong>{ticker}</strong>
+                  </td>
+                  <td />
+                  {!compact && <td />}
+                  {periods.map(([label]) => (
+                    <td key={label} />
+                  ))}
+                  {compact && <td />}
+                </tr>
+              ))}
             {rows.map((row) => (
               <tr key={row.ticker}>
                 <td>
@@ -126,9 +141,9 @@ export function PerformanceTable({
             ))}
           </tbody>
         </table>
-        {!rows.length && (
+        {!rows.length && !pendingTickers?.length && (
           <div className="performance-table__empty-hint">
-            {loading ? 'Loading quotes…' : 'No quotes yet. Add a ticker or refresh this list.'}
+            No quotes yet. Add a ticker or refresh this list.
           </div>
         )}
       </div>

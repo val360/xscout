@@ -137,7 +137,7 @@ export function TickerCard({
 
       <PerformanceTable
         compact={compact}
-        loading={loading}
+        pendingTickers={loading ? nodeData.tickers : undefined}
         rows={nodeData.rows}
         onAddTicker={
           nodeData.missing ? undefined : (raw) => actions.addTickers(id, nodeData.listId, raw)

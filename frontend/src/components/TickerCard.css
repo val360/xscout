@@ -202,6 +202,17 @@
   background: var(--surface-hover);
 }
 
+.pending-quote td:not(:first-child)::before {
+  content: '';
+  display: block;
+  height: 10px;
+  width: 75%;
+  margin-left: auto;
+  background: var(--border);
+  border-radius: 5px;
+}
+.card-stack .pending-quote td:last-child::before { display: none; }
+
 /* Ticker and price stay pinned while the change columns scroll. */
 .performance-table th:nth-child(1),
 .performance-table td:nth-child(1) {

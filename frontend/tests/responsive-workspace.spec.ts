@@ -41,6 +41,7 @@ async function createStarter(page: Page) {
   await expect(dialog.getByLabel('New list name')).toHaveValue('Big Tech');
   await dialog.getByRole('button', { name: 'Create watchlist' }).click();
   await expect(page.getByRole('table', { name: 'Watchlist performance' })).toContainText('MSFT');
+  await expect(page.getByRole('button', { name: 'Refresh all' })).toBeEnabled();
 }
 
 async function checkWidth(page: Page) {
@@ -96,10 +97,26 @@ test.describe('touch workspace', () => {
     await library(page);
     await page.getByRole('button', { name: 'Lists', exact: true }).tap();
     await createStarter(page);
+    // Hold the second quote request across the initial scroll and layout.
+    let release!: () => void;
+    const quotesReady = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      '**/api/watchlists/performance',
+      async (route) => {
+        await quotesReady;
+        await route.fallback();
+      },
+      { times: 1 },
+    );
     await page.getByLabel('New watchlist').tap();
     await page.getByLabel('New list name').fill('Second list');
     await page.getByLabel('New list tickers').fill('AMD, TSM, NVDA, INTC, AVGO');
     await page.getByRole('button', { name: 'Create watchlist' }).tap();
+    await expect(page.getByText('AVGO')).toBeInViewport();
+    release();
+    await expect(page.getByRole('button', { name: 'Refresh all' })).toBeEnabled();
     await expect(page.getByText('AVGO')).toBeInViewport();
     await page.getByRole('button', { name: 'Watchlists 2' }).tap();
     await page.getByRole('button', { name: 'Show Big Tech on the canvas' }).tap();
