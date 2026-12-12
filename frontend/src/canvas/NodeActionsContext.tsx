@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 // zoomed or dragged.
 export type NodeActions = {
   refresh: (nodeId: string) => void;
+  openInStack?: (nodeId: string) => void;
   remove: (nodeId: string) => void;
   rename: (listId: string, name: string) => void;
   addTickers: (nodeId: string, listId: string, raw: string) => void;

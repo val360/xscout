@@ -79,7 +79,9 @@ test.describe('touch workspace', () => {
     await expect(page.getByText('MSFT')).toBeVisible();
     await page.getByLabel('Freeform canvas').tap();
     await expect(page.locator('.react-flow__node')).toBeInViewport({ ratio: 0.98 });
-    await page.getByLabel('Stack cards').tap();
+    const summary = page.getByRole('button', { name: 'Open Big Tech in stack' });
+    await expect(summary.locator('.positive')).toHaveText('5');
+    await summary.tap();
     await expect(page.locator('.card-stack .ticker-node')).toHaveCount(1);
     await page.getByLabel('Choose theme').tap();
     await page.getByRole('button', { name: 'Dark theme' }).tap();

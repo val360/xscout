@@ -180,7 +180,7 @@
   text-align: left;
 }
 
-.performance-table tr > :last-child { padding-right: 16px; }
+.node-shell .performance-table tr > :last-child { padding-right: 16px; }
 .performance-table thead th {
   background: var(--surface-muted);
   color: var(--text-muted);
@@ -400,3 +400,51 @@
 @media (hover: none) {
   .performance-table__remove { opacity: 1; }
 }
+
+.card-overview {
+  container-type: size;
+  display: flex;
+  height: 100%;
+  border-radius: 36px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+.overview-grip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 13%;
+  color: var(--text-subtle);
+  cursor: grab;
+  background: var(--surface-muted);
+  touch-action: none;
+}
+.card-overview button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4cqh 1cqw;
+  align-content: center;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: min(3.9cqw, 13cqh);
+  color: var(--text-muted);
+  padding-inline: 4cqw;
+}
+.card-overview button > :is(strong, span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-overview strong { font-size: 1.32em; color: var(--text); letter-spacing: -.03em; }
+.card-overview svg { width: 6cqw; height: 6cqw; }
+.card-overview button > svg { grid-area: 1 / 2 / 4; align-self: center; }
+.overview-moves, .overview-moves span { display: flex; align-items: center; gap: 3cqw; }
+.overview-moves span {
+  gap: 1cqw;
+  padding: .2em .5em;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: .5em;
+}
+.overview-moves svg { width: 1em; height: 1em; }

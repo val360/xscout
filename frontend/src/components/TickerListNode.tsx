@@ -1,10 +1,10 @@
 import { memo, useEffect, useState } from 'react';
-import { NodeResizer, type NodeProps } from '@xyflow/react';
+import { NodeResizer, useStore, type NodeProps } from '@xyflow/react';
 import type { PerformanceRow } from '../api/watchlists';
 import { MIN_NODE_HEIGHT, MIN_NODE_WIDTH } from '../canvas/constants';
 import { useNodeActions } from '../canvas/NodeActionsContext';
 import { PerformanceTable } from './PerformanceTable';
-import { GripVertical, RefreshCw, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, GripVertical, RefreshCw, X } from 'lucide-react';
 
 export type TickerListStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -152,11 +152,53 @@ export function TickerCard({
   );
 }
 
+// An 880px table scales down to ~5px text on a phone. Keep the actual node
+// geometry for dragging, but show a tappable summary until the user zooms in.
+function CardOverview({ data, onOpen }: { data: TickerListNodeData; onOpen: () => void }) {
+  const up = data.rows.filter((row) => row.change1dClass === 'positive').length;
+  const down = data.rows.filter((row) => row.change1dClass === 'negative').length;
+  return (
+    <div className="card-overview">
+      <div className="overview-grip">
+        <GripVertical />
+      </div>
+      <button className="nodrag" onClick={onOpen} aria-label={`Open ${data.name} in stack`}>
+        <strong>{data.name}</strong>
+        <span>{data.tickers.join(' · ') || 'No tickers'}</span>
+        <span className="overview-moves">
+          {data.status === 'loading' ? (
+            'Refreshing…'
+          ) : !data.rows.length ? (
+            'No quotes'
+          ) : (
+            <>
+              1D
+              <span className="positive">
+                <ArrowUp /> {up}
+              </span>
+              <span className="negative">
+                <ArrowDown /> {down}
+              </span>
+            </>
+          )}
+        </span>
+        <ChevronRight />
+      </button>
+    </div>
+  );
+}
+
 function TickerListNodeComponent({ id, data, selected }: NodeProps) {
+  const { openInStack } = useNodeActions();
+  const zoomedOut = useStore((state) => state.transform[2] < 0.8);
   return (
     <div className="node-shell">
       <NodeResizer minWidth={MIN_NODE_WIDTH} minHeight={MIN_NODE_HEIGHT} />
-      <TickerCard id={id} data={data as TickerListNodeData} selected={selected} />
+      {openInStack && zoomedOut ? (
+        <CardOverview data={data as TickerListNodeData} onOpen={() => openInStack(id)} />
+      ) : (
+        <TickerCard id={id} data={data as TickerListNodeData} selected={selected} />
+      )}
     </div>
   );
 }

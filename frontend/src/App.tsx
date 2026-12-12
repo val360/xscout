@@ -513,6 +513,12 @@ function Workspace() {
 
   const nodeActions = useMemo<NodeActions>(
     () => ({
+      openInStack: mobile
+        ? (nodeId) => {
+            setFreeform(false);
+            revealCard(nodeId);
+          }
+        : undefined,
       refresh: (nodeId) => {
         void refreshNode(nodeId);
       },
@@ -548,7 +554,7 @@ function Workspace() {
         commitTickers(nodeId, listId, next);
       },
     }),
-    [commitTickers, refreshNode, removeNodeFromCanvas],
+    [commitTickers, mobile, refreshNode, removeNodeFromCanvas, revealCard],
   );
 
   // -------------------------------------------------------------- housekeeping
