@@ -12,7 +12,7 @@ export const CANVAS_SNAP_SIZE = CANVAS_GRID_SIZE / 2;
 export const CANVAS_SNAP_GRID: [number, number] = [CANVAS_SNAP_SIZE, CANVAS_SNAP_SIZE];
 
 /** Wide enough that every performance column fits without horizontal scrolling. */
-export const DEFAULT_NODE_WIDTH = 840;
+export const DEFAULT_NODE_WIDTH = 880;
 export const MIN_NODE_WIDTH = 320;
 export const MIN_NODE_HEIGHT = 200;
 
@@ -21,10 +21,10 @@ export const MIN_NODE_HEIGHT = 200;
  * add-ticker footer. Re-derive with `node scripts/measure-card.mjs` after
  * changing any of those.
  */
-const NODE_CHROME_HEIGHT = 144;
+const NODE_CHROME_HEIGHT = 160;
 
 /** Height of one table row, same source. */
-const NODE_ROW_HEIGHT = 29;
+const NODE_ROW_HEIGHT = 38;
 
 /** New cards stop growing here and scroll their table instead. */
 const MAX_NEW_NODE_HEIGHT = 620;

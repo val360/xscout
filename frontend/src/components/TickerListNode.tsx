@@ -4,7 +4,7 @@ import type { PerformanceRow } from '../api/watchlists';
 import { MIN_NODE_HEIGHT, MIN_NODE_WIDTH } from '../canvas/constants';
 import { useNodeActions } from '../canvas/NodeActionsContext';
 import { PerformanceTable } from './PerformanceTable';
-import { CloseIcon, GripIcon, RefreshIcon } from './icons';
+import { GripVertical, RefreshCw, X } from 'lucide-react';
 
 export type TickerListStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -34,8 +34,17 @@ function formatUpdatedAt(timestamp: number | undefined): string {
   return `Updated ${time}`;
 }
 
-function TickerListNodeComponent({ id, data, selected }: NodeProps) {
-  const nodeData = data as TickerListNodeData;
+export function TickerCard({
+  id,
+  data: nodeData,
+  selected,
+  compact = false,
+}: {
+  id: string;
+  data: TickerListNodeData;
+  selected?: boolean;
+  compact?: boolean;
+}) {
   const actions = useNodeActions();
   const [name, setName] = useState(nodeData.name);
 
@@ -58,86 +67,96 @@ function TickerListNodeComponent({ id, data, selected }: NodeProps) {
   }
 
   return (
+    <article
+      id={`card-${id}`}
+      className={`ticker-node${loading ? ' is-loading' : ''}`}
+      data-selected={selected}
+    >
+      <span className="ticker-node__progress" aria-hidden="true" />
+
+      <header className="ticker-node__header" title={compact ? undefined : 'Drag to move'}>
+        {!compact && <GripVertical className="ticker-node__grip" />}
+        <input
+          className="ticker-node__title nodrag"
+          aria-label="Ticker list name"
+          value={name}
+          spellCheck={false}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={commitName}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.currentTarget.blur();
+            }
+            if (event.key === 'Escape') {
+              setName(nodeData.name);
+              event.currentTarget.blur();
+            }
+          }}
+        />
+        <span className="chip" title={nodeData.tickers.join(', ') || 'No tickers yet'}>
+          {nodeData.tickers.length}
+        </span>
+        <div className="ticker-node__actions nodrag">
+          <button
+            className="icon-button"
+            type="button"
+            disabled={loading || nodeData.missing}
+            aria-label="Refresh performance data"
+            title="Refresh performance"
+            onClick={() => actions.refresh(id)}
+          >
+            <RefreshCw className={loading ? 'is-spinning' : undefined} />
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            aria-label={`Remove ${nodeData.name || 'this list'} from the canvas`}
+            title="Remove from canvas (the list stays in your library)"
+            onClick={() => actions.remove(id)}
+          >
+            <X />
+          </button>
+        </div>
+      </header>
+
+      <p className="ticker-node__meta" aria-live="polite">
+        {loading ? 'Refreshing…' : formatUpdatedAt(nodeData.updatedAt)}
+      </p>
+
+      {nodeData.missing ? (
+        <div className="banner banner--error">This list is no longer in your library.</div>
+      ) : null}
+
+      {nodeData.errors.length > 0 ? (
+        <div className="banner banner--error nodrag nowheel">
+          {nodeData.errors.map((error) => (
+            <div key={error}>{error}</div>
+          ))}
+        </div>
+      ) : null}
+
+      <PerformanceTable
+        compact={compact}
+        loading={loading}
+        rows={nodeData.rows}
+        onAddTicker={
+          nodeData.missing ? undefined : (raw) => actions.addTickers(id, nodeData.listId, raw)
+        }
+        onRemoveTicker={
+          nodeData.missing
+            ? undefined
+            : (ticker) => actions.removeTicker(id, nodeData.listId, ticker)
+        }
+      />
+    </article>
+  );
+}
+
+function TickerListNodeComponent({ id, data, selected }: NodeProps) {
+  return (
     <div className="node-shell">
       <NodeResizer minWidth={MIN_NODE_WIDTH} minHeight={MIN_NODE_HEIGHT} />
-      <article className={`ticker-node${loading ? ' is-loading' : ''}`} data-selected={selected}>
-        <span className="ticker-node__progress" aria-hidden="true" />
-
-        <header className="ticker-node__header" title="Drag to move">
-          <span className="ticker-node__grip" aria-hidden="true">
-            <GripIcon />
-          </span>
-          <input
-            className="ticker-node__title nodrag"
-            aria-label="Ticker list name"
-            value={name}
-            spellCheck={false}
-            onChange={(event) => setName(event.target.value)}
-            onBlur={commitName}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.currentTarget.blur();
-              }
-              if (event.key === 'Escape') {
-                setName(nodeData.name);
-                event.currentTarget.blur();
-              }
-            }}
-          />
-          <span className="chip" title={nodeData.tickers.join(', ') || 'No tickers yet'}>
-            {nodeData.tickers.length}
-          </span>
-          <div className="ticker-node__actions nodrag">
-            <button
-              className="icon-button"
-              type="button"
-              disabled={loading || nodeData.missing}
-              aria-label="Refresh performance data"
-              title="Refresh performance"
-              onClick={() => actions.refresh(id)}
-            >
-              <RefreshIcon className={loading ? 'is-spinning' : undefined} />
-            </button>
-            <button
-              className="icon-button"
-              type="button"
-              aria-label={`Remove ${nodeData.name || 'this list'} from the canvas`}
-              title="Remove from canvas (the list stays in your library)"
-              onClick={() => actions.remove(id)}
-            >
-              <CloseIcon />
-            </button>
-          </div>
-        </header>
-
-        <p className="ticker-node__meta">
-          {loading ? 'Refreshing…' : formatUpdatedAt(nodeData.updatedAt)}
-        </p>
-
-        {nodeData.missing ? (
-          <div className="banner banner--error">This list is no longer in your library.</div>
-        ) : null}
-
-        {nodeData.errors.length > 0 ? (
-          <div className="banner banner--error">
-            {nodeData.errors.map((error) => (
-              <div key={error}>{error}</div>
-            ))}
-          </div>
-        ) : null}
-
-        <PerformanceTable
-          rows={nodeData.rows}
-          onAddTicker={
-            nodeData.missing ? undefined : (raw) => actions.addTickers(id, nodeData.listId, raw)
-          }
-          onRemoveTicker={
-            nodeData.missing
-              ? undefined
-              : (ticker) => actions.removeTicker(id, nodeData.listId, ticker)
-          }
-        />
-      </article>
+      <TickerCard id={id} data={data as TickerListNodeData} selected={selected} />
     </div>
   );
 }

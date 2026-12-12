@@ -1,14 +1,14 @@
 import { Panel, useReactFlow, useStore } from '@xyflow/react';
 import { usePreferences } from '../prefs/PreferencesContext';
 import { MAX_ZOOM, MIN_ZOOM, VIEWPORT_TWEEN_MS } from '../canvas/constants';
-import { FitViewIcon, MapIcon, MinusIcon, PlusIcon } from './icons';
+import { ChevronDown, Map, Minus, Mouse, Plus, Scan } from 'lucide-react';
 
 export function CanvasControls({ canFitView }: { canFitView: boolean }) {
   const { zoomIn, zoomOut, zoomTo, fitView } = useReactFlow();
   // Subscribe to whole percentage points so a continuous zoom gesture only
   // re-renders this panel when the readout actually changes.
   const zoomPercent = useStore((state) => Math.round(state.transform[2] * 100));
-  const { showMinimap, setShowMinimap } = usePreferences();
+  const { showMinimap, setShowMinimap, scrollMode, setScrollMode } = usePreferences();
 
   const zoom = zoomPercent / 100;
   const tween = { duration: VIEWPORT_TWEEN_MS };
@@ -24,7 +24,7 @@ export function CanvasControls({ canFitView }: { canFitView: boolean }) {
           aria-label="Zoom out"
           title="Zoom out  ( − )"
         >
-          <MinusIcon />
+          <Minus />
         </button>
         <button
           type="button"
@@ -43,11 +43,9 @@ export function CanvasControls({ canFitView }: { canFitView: boolean }) {
           aria-label="Zoom in"
           title="Zoom in  ( + )"
         >
-          <PlusIcon />
+          <Plus />
         </button>
-      </div>
-
-      <div className="canvas-controls__group">
+        <span className="divider" />
         <button
           type="button"
           className="icon-button"
@@ -56,7 +54,7 @@ export function CanvasControls({ canFitView }: { canFitView: boolean }) {
           aria-label="Fit all lists in view"
           title="Fit all lists in view  ( F )"
         >
-          <FitViewIcon />
+          <Scan />
         </button>
         <button
           type="button"
@@ -66,9 +64,19 @@ export function CanvasControls({ canFitView }: { canFitView: boolean }) {
           aria-label={showMinimap ? 'Hide minimap' : 'Show minimap'}
           title={showMinimap ? 'Hide minimap' : 'Show minimap'}
         >
-          <MapIcon />
+          <Map />
         </button>
       </div>
+      <label className="canvas-controls__scroll">
+        <Mouse /> Scroll to {scrollMode} <ChevronDown />
+        <select
+          aria-label="Scroll wheel behaviour" value={scrollMode}
+          onChange={(event) => setScrollMode(event.target.value === 'pan' ? 'pan' : 'zoom')}
+        >
+          <option value="zoom">Scroll to zoom</option>
+          <option value="pan">Scroll to pan (⌘/Ctrl + scroll to zoom)</option>
+        </select>
+      </label>
     </Panel>
   );
 }

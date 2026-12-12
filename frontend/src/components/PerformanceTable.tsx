@@ -2,11 +2,12 @@ import { useState } from 'react';
 import type { PerformanceRow } from '../api/watchlists';
 import { parseTickers } from '../storage/savedLists';
 import { useModifierZoom } from '../canvas/useModifierZoom';
-import { CloseIcon, PlusIcon } from './icons';
+import { ChevronDown, Plus, X } from 'lucide-react';
 
 type PerformanceTableProps = {
   rows: PerformanceRow[];
-  /** When set, the table is always shown and a footer row lets users add tickers. */
+  compact: boolean;
+  loading: boolean;
   onAddTicker?: (raw: string) => void;
   onRemoveTicker?: (ticker: string) => void;
 };
@@ -22,10 +23,16 @@ const performanceColumns = [
   ['5Y', 'change5y', 'change5yClass'],
 ] as const;
 
-const COLUMN_COUNT = 3 + performanceColumns.length;
-
-export function PerformanceTable({ rows, onAddTicker, onRemoveTicker }: PerformanceTableProps) {
+export function PerformanceTable({
+  rows,
+  onAddTicker,
+  onRemoveTicker,
+  compact,
+  loading,
+}: PerformanceTableProps) {
   const [draft, setDraft] = useState('');
+  const [period, setPeriod] = useState(0);
+  const periods = compact ? [performanceColumns[period]] : performanceColumns;
   const scrollRef = useModifierZoom<HTMLDivElement>();
 
   function submitAdd() {
@@ -41,95 +48,120 @@ export function PerformanceTable({ rows, onAddTicker, onRemoveTicker }: Performa
     return <div className="empty">No stock data to display yet.</div>;
   }
 
+  function removeButton(ticker: string) {
+    return (
+      onRemoveTicker && (
+        <button
+          type="button"
+          className="performance-table__remove nodrag"
+          aria-label={`Remove ${ticker}`}
+          title={`Remove ${ticker}`}
+          onClick={() => onRemoveTicker(ticker)}
+        >
+          <X />
+        </button>
+      )
+    );
+  }
+
   return (
-    <div className="table-wrap nodrag nowheel" ref={scrollRef}>
-      <table className="performance-table" aria-label="Watchlist performance">
-        <thead>
-          <tr>
-            <th scope="col">Ticker</th>
-            <th scope="col">Price</th>
-            <th scope="col">Mkt Cap</th>
-            {performanceColumns.map(([label]) => (
-              <th scope="col" key={label}>
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
+    <>
+      <div className="table-wrap nodrag nowheel" ref={scrollRef}>
+        <table className="performance-table" aria-label="Watchlist performance">
+          <thead>
             <tr>
-              <td colSpan={COLUMN_COUNT} className="performance-table__empty-hint">
-                Nothing loaded yet — add a ticker below to pull its performance.
-              </td>
+              <th scope="col">Ticker</th>
+              <th scope="col">Price</th>
+              {compact ? (
+                <>
+                  <th scope="col">
+                    <label className="period-picker">
+                      {periods[0][0]} <ChevronDown />
+                      <select
+                        aria-label="Performance period"
+                        value={period}
+                        onChange={(event) => setPeriod(Number(event.target.value))}
+                      >
+                        {performanceColumns.map(([label], index) => (
+                          <option key={label} value={index}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </th>
+                  <th scope="col" aria-label="Actions" />
+                </>
+              ) : (
+                <>
+                  <th scope="col">Mkt Cap</th>
+                  {periods.map(([label]) => (
+                    <th scope="col" key={label}>
+                      {label}
+                    </th>
+                  ))}
+                </>
+              )}
             </tr>
-          ) : null}
-          {rows.map((row) => (
-            <tr key={row.ticker}>
-              <td>
-                <div className="performance-table__ticker">
-                  <strong>{row.ticker}</strong>
-                  {onRemoveTicker ? (
-                    <button
-                      type="button"
-                      className="performance-table__remove nodrag"
-                      aria-label={`Remove ${row.ticker}`}
-                      title={`Remove ${row.ticker}`}
-                      onClick={() => onRemoveTicker(row.ticker)}
-                    >
-                      <CloseIcon />
-                    </button>
-                  ) : null}
-                </div>
-              </td>
-              <td>{row.price}</td>
-              <td>{row.marketCap}</td>
-              {performanceColumns.map(([label, valueKey, classKey]) => (
-                <td key={label} className={row[classKey]}>
-                  {row[valueKey]}
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.ticker}>
+                <td>
+                  <div className="performance-table__ticker">
+                    <strong>{row.ticker}</strong>
+                    {!compact && removeButton(row.ticker)}
+                  </div>
+                  {compact && <small>Cap {row.marketCap}</small>}
                 </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-        {onAddTicker ? (
-          <tfoot>
-            <tr className="performance-table__add-row">
-              <td colSpan={COLUMN_COUNT}>
-                <div className="performance-table__add-wrap nodrag">
-                  <input
-                    className="performance-table__add-input"
-                    type="text"
-                    inputMode="text"
-                    autoCapitalize="characters"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    aria-label="Ticker symbol to add"
-                    placeholder="Add ticker…"
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault();
-                        submitAdd();
-                      }
-                    }}
-                  />
-                  <button
-                    className="performance-table__add-button nodrag"
-                    type="button"
-                    disabled={!parseTickers(draft).length}
-                    onClick={submitAdd}
-                  >
-                    <PlusIcon />
-                    Add
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tfoot>
-        ) : null}
-      </table>
-    </div>
+                <td>{row.price}</td>
+                {!compact && <td>{row.marketCap}</td>}
+                {periods.map(([label, valueKey, classKey]) => (
+                  <td key={label} className={row[classKey]}>
+                    <span>{row[valueKey]}</span>
+                  </td>
+                ))}
+                {compact && <td>{removeButton(row.ticker)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!rows.length && (
+          <div className="performance-table__empty-hint">
+            {loading ? 'Loading quotes…' : 'No quotes yet. Add a ticker or refresh this list.'}
+          </div>
+        )}
+      </div>
+      {onAddTicker && (
+        <form
+          className="performance-table__add-wrap nodrag"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitAdd();
+          }}
+        >
+          <input
+            className="performance-table__add-input"
+            type="text"
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Ticker symbol to add"
+            placeholder="Add ticker…"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <button
+            className="button button--sm performance-table__add-button nodrag"
+            type="submit"
+            disabled={!parseTickers(draft).length}
+          >
+            <Plus />
+            Add
+          </button>
+        </form>
+      )}
+    </>
   );
 }
