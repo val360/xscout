@@ -92,27 +92,20 @@
   margin-top: 6px;
   font-size: .86rem;
 }
-.show-library {
-  position: absolute;
-  z-index: 5;
-  top: 16px;
-  left: 16px;
-  box-shadow: var(--shadow-sm);
-}
 
 .react-flow {
   min-height: 0;
   --xy-background-color: var(--canvas-bg);
   --xy-background-pattern-dots-color: var(--grid-dot);
-  --xy-minimap-background-color: var(--surface-muted);
-  --xy-minimap-mask-background-color: var(--minimap-mask);
-  --xy-minimap-node-background-color: var(--minimap-node);
   --xy-selection-background-color: var(--accent-soft);
   --xy-selection-border: 1px solid var(--accent);
   --xy-resize-background-color: var(--accent);
 }
 
 .react-flow__minimap {
+  --xy-minimap-background-color: var(--surface-muted);
+  --xy-minimap-mask-background-color: var(--minimap-mask);
+  --xy-minimap-node-background-color: var(--minimap-node);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -186,6 +179,63 @@
   background: var(--surface-hover);
   color: var(--text);
 }
+
+/* Reserve a column outside React Flow: cards can use the entire viewport. */
+.canvas-rail {
+  flex: 0 0 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.canvas-rail > * { flex: none; }
+.canvas-rail .icon-button { width: 38px; height: 38px; }
+.canvas-rail .icon-button svg { width: 19px; height: 19px; }
+.canvas-rail__expand { color: var(--accent); background: var(--accent-soft); }
+.canvas-rail .canvas-controls__group,
+.canvas-rail .canvas-controls__scroll {
+  flex-direction: column;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.canvas-rail .canvas-controls__group::before,
+.canvas-rail .divider {
+  content: '';
+  width: 28px;
+  height: 1px;
+  margin: 8px 0;
+  background: var(--border);
+}
+.canvas-rail .canvas-controls__group::before { margin-top: 0; }
+.canvas-rail .canvas-controls__zoom { font-size: .72rem; }
+.canvas-rail .canvas-controls__scroll {
+  gap: 4px;
+  width: 42px;
+  padding: 6px 0;
+  text-transform: capitalize;
+  font-size: .67rem;
+}
+.canvas-rail .canvas-controls__scroll:hover { background: var(--surface-hover); }
+.canvas-rail .react-flow__minimap {
+  position: static;
+  margin: 0;
+  box-sizing: content-box;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+.canvas-rail > a {
+  margin-top: auto;
+  font-size: 9px;
+  color: var(--text-subtle);
+  text-decoration: none;
+}
+.canvas-rail > a:hover { text-decoration: underline; }
 
 .react-flow__panel.offscreen-notice {
   align-items: center;

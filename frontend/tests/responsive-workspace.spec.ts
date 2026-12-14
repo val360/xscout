@@ -221,3 +221,48 @@ test('keyboard shortcuts and the empty state work with the library collapsed', a
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await checkWidth(page);
 });
+
+test('collapsing watchlists docks all canvas tools outside the card area', async ({ page }) => {
+  await page.setViewportSize(laptop);
+  await library(page);
+  await createStarter(page);
+  await page.getByLabel('Hide lists panel').click();
+
+  const rail = page.getByRole('complementary', { name: 'Canvas tools' });
+  const canvas = page.getByLabel('Ticker list canvas');
+  await expect(rail).toBeVisible();
+  await expect(canvas.locator('.react-flow__panel')).toHaveCount(0);
+  await expect(rail.getByRole('img', { name: 'Canvas minimap' })).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'React Flow attribution' })).toBeVisible();
+  const bounds = await rail.boundingBox();
+  expect(bounds!.x).toBe(0);
+  expect(bounds!.width).toBeLessThanOrEqual(64);
+  expect((await canvas.boundingBox())!.x).toBe(bounds!.width);
+  for (const tool of await rail.locator('button, select, svg[role="img"], a').all()) {
+    const box = await tool.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(bounds!.width);
+  }
+
+  const reset = rail.getByLabel('Reset zoom to 100%');
+  await rail.getByLabel('Zoom in').click();
+  await expect(reset).toHaveText('120%');
+  await rail.getByLabel('Zoom out').click();
+  await expect(reset).toHaveText('100%');
+  await rail.getByLabel('Fit all lists in view').click();
+  await expect(reset).not.toHaveText('100%');
+  await reset.click();
+  await expect(reset).toHaveText('100%');
+  await rail.getByLabel('Scroll wheel behaviour').selectOption('pan');
+  await rail.getByLabel('Hide minimap').click();
+  await expect(page.locator('.react-flow__minimap')).toHaveCount(0);
+  await rail.getByLabel('Show minimap').click();
+  await expect(rail.getByRole('img', { name: 'Canvas minimap' })).toBeVisible();
+
+  await rail.getByLabel('Show lists panel').click();
+  await expect(rail).toHaveCount(0);
+  await expect(page.getByLabel('Search lists')).toBeVisible();
+  await expect(canvas.getByLabel('Scroll wheel behaviour')).toHaveValue('pan');
+  await expect(canvas.getByRole('img', { name: 'Canvas minimap' })).toBeVisible();
+  await expect(page.getByLabel('Zoom in')).toHaveCount(1);
+});
