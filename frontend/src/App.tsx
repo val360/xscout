@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, LayoutDashboard, List, PanelLeftOpen, Plus, RefreshCw } from 'lucide-react';
+import { ChevronDown, LayoutDashboard, List, Plus, RefreshCw } from 'lucide-react';
 import {
   Background,
   BackgroundVariant,
-  MiniMap,
   ReactFlow,
   addEdge,
   useEdgesState,
@@ -190,7 +189,8 @@ function Workspace() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [draft, setDraft] = useState<WatchlistDraft | null>(null);
   const stacked = mobile && !freeform;
-  const { drawerOpen, setDrawerOpen, scrollMode, showMinimap, resolvedTheme } = usePreferences();
+  const { drawerOpen, setDrawerOpen, scrollMode, resolvedTheme } = usePreferences();
+  const docked = !mobile && !drawerOpen;
   useEffect(() => {
     function onResize() {
       setMobile(compactScreen.matches);
@@ -866,6 +866,7 @@ function Workspace() {
 
       <div className="workspace">
         {!mobile && drawerOpen && library}
+        {docked && <CanvasControls canFitView={canvasHasContent} docked />}
         {mobile && libraryOpen && (
           <Dialog title="Watchlists" onClose={() => setLibraryOpen(false)}>
             {library}
@@ -887,15 +888,6 @@ function Workspace() {
           }}
           onDrop={handleDrop}
         >
-          {!mobile && !drawerOpen && (
-            <button
-              className="button show-library"
-              aria-label="Show lists panel"
-              onClick={openLibrary}
-            >
-              <PanelLeftOpen /> Watchlists
-            </button>
-          )}
           {mobile && canvasHasContent && (
             <div className="phone-tools">
               <button className="button button--ghost" onClick={openLibrary}>
@@ -971,15 +963,13 @@ function Workspace() {
                 nodeDragThreshold={2}
                 elevateNodesOnSelect
                 deleteKeyCode={['Delete']}
-                proOptions={{ hideAttribution: false }}
+                // The dock renders the same attribution link below the controls.
+                proOptions={{ hideAttribution: docked }}
                 attributionPosition="bottom-right"
               >
                 <Background gap={CANVAS_GRID_SIZE} size={1.05} variant={BackgroundVariant.Dots} />
-                <CanvasControls canFitView={canvasHasContent} />
+                {!docked && <CanvasControls canFitView={canvasHasContent} />}
                 <OffscreenNotice />
-                {showMinimap && canvasHasContent ? (
-                  <MiniMap pannable zoomable nodeBorderRadius={4} ariaLabel="Canvas minimap" />
-                ) : null}
               </ReactFlow>
             )}
           </NodeActionsProvider>
